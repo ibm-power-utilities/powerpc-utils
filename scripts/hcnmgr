@@ -315,7 +315,7 @@ check_transfer_ip_to_bond_nm() {
 
 	if ! nmcli -f NAME con show | grep -q "$DEVNAME\s"; then
 		hcnlog INFO "No standalone device $DEVNAME cfg; nothing to transfer."
-		return 0
+		return 1
 	fi 
 	
 	# Extract IP address and gateway from the slave configuration
@@ -325,12 +325,12 @@ check_transfer_ip_to_bond_nm() {
 	
 	if [ -z "$IPADDR" ]; then
 		hcnlog INFO "No IP address found in $DEVNAME; nothing to transfer."
-		return 0
+		return 1
 	fi
 
 	if ! nmcli -f NAME con show | grep -q "$BONDNAME\s"; then
 		hcnlog WARN "Bond config for $BONDNAME not found; cannot transfer IP."
-		return 0
+		return 1
 	fi
 
 	# Add IP address, dns and gateway to the bond configuration
@@ -432,9 +432,11 @@ do_config_vdevice_nm() {
 
 		# if there is standalone dev, cleanup the interface
 		# and if there is ip address, transfer to bonding master
-		check_transfer_ip_to_bond_nm "$BONDNAME"
-
-		nmcli con up "$BONDNAME"
+		if check_transfer_ip_to_bond_nm "$BONDNAME"; then
+			nmcli con up "$BONDNAME"
+		else
+			nmcli device reapply "$BONDNAME"
+		fi
 	fi
 
 	hcnlog DEBUG "do_config_vdevice: exit"
