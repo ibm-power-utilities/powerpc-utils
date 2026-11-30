@@ -347,6 +347,17 @@ check_transfer_ip_to_bond_nm() {
 }
 
 #
+# function load_bonding
+#	load the bonding module (only called once HNV is known to be configured)
+#
+load_bonding() {
+	hcnlog DEBUG "HCNMGR: Loading bonding module if not already present"
+	if ! modprobe bonding $BOND_MODPROBE_OPTS; then
+		err $E_NOMODULE
+	fi
+}
+
+#
 # function do_config_vdevice_nm
 #	configure or create HCN (active-backup bonding)
 #	add device as bonding slave
@@ -535,6 +546,7 @@ do_config_vdevice_wicked() {
 }
 
 do_config_vdevice() {
+	load_bonding
 	hcnid_state_create "$HCNID"
 	case $SERVICE in
 		NetworkManager.service)
@@ -1016,6 +1028,11 @@ scanhcn_wicked() {
 		fi
 	done
 
+	# Load the bonding module only if HNV is configured
+	if [ ${#hcnids[@]} -gt 0 ]; then
+		load_bonding
+	fi
+
 	# Cleanup (and shutdown) obsolete bondings or unenslave obsolete slaves
 	# This can happen when the LPAR has been shut down and reconfigured at
 	# next boot (or as attempt to fix via manual rescan when something went
@@ -1205,12 +1222,6 @@ fi
 
 #Init the distribution and the network service
 check_network_service
-
-#Validate bonding module is loaded
-hcnlog DEBUG "HCNMGR: Loading bonding module if not already present"
-if ! modprobe bonding $BOND_MODPROBE_OPTS; then
-	err $E_NOMODULE
-fi
 
 #Parse the DRC_INDEX and HCN_ID from the arguments
 for param in "$@"; do
