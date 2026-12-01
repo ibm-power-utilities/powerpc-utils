@@ -383,25 +383,27 @@ void get_effective_frequency()
 void get_cpu_physc(struct sysentry *unused_se, char *buf)
 {
 	struct sysentry *se;
-	float elapsed;
-	float delta_purr;
-	float timebase, physc;
-	float delta_tb;
-
-	delta_purr = get_delta_value("purr");
+	float physc;
 
 	se = get_sysentry("tbr");
 	if (se->old_value[0] != '\0') {
+		float delta_purr, delta_tb;
+
+		delta_purr = get_delta_value("purr");
 		delta_tb = get_delta_value("tbr");
 
 		physc = delta_purr / delta_tb;
 	} else {
-		elapsed = get_delta_time();
+		struct sysentry *purr_se;
+		float purr, elapsed_tbr;
 
-		se = get_sysentry("timebase");
-		timebase = atoi(se->value);
+		elapsed_tbr = atoll(se->value);
+		if (elapsed_tbr == 0)
+			elapsed_tbr = 1;
+		purr_se = get_sysentry("purr");
+		purr = atoll(purr_se->value);
 
-		physc = delta_purr/timebase/elapsed;
+		physc = purr/elapsed_tbr;
 	}
 
 	sprintf(buf, "%.2f", physc);
@@ -422,13 +424,13 @@ void get_per_entc(struct sysentry *unused_se, char *buf)
 void get_cpu_app(struct sysentry *unused_se, char *buf)
 {
 	struct sysentry *se;
-	float timebase, app, elapsed_time;
+	float app, elapsed_tbr;
 	long long new_app, old_app;
 
-	elapsed_time = get_delta_time();
-
-	se = get_sysentry("timebase");
-	timebase = atof(se->value);
+	se = get_sysentry("tbr");
+	elapsed_tbr = atoll(se->value);
+	if (elapsed_tbr == 0)
+		elapsed_tbr = 1;
 
 	se = get_sysentry("pool_idle_time");
 	new_app = strtoll(se->value, NULL, 0);
@@ -439,7 +441,7 @@ void get_cpu_app(struct sysentry *unused_se, char *buf)
 		old_app = strtoll(se->old_value, NULL, 0);
 	}
 
-	app = (new_app - old_app)/timebase/elapsed_time;
+	app = (new_app - old_app)/elapsed_tbr;
 	sprintf(buf, "%.2f", app);
 }
 
